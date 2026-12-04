@@ -1,22 +1,23 @@
 --[[
-    MIDNIGHT GLASS UI (V3)
+    MIDNIGHT GLASS UI (V4 - FULL FEATURES)
     Sử dụng: local Library = loadstring(game:HttpGet("LINK_RAW_CUA_BAN"))()
 --]]
 
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local Library = {}
 Library.__index = Library
 
--- Bảng màu Theme "Midnight Glass"
+-- Bảng màu Theme
 local Theme = {
-    Background = Color3.fromRGB(16, 16, 20),
-    Surface = Color3.fromRGB(24, 24, 30),
-    SurfaceHover = Color3.fromRGB(32, 32, 40),
-    SurfaceActive = Color3.fromRGB(40, 40, 50),
-    Accent = Color3.fromRGB(138, 43, 226), -- Tím Violet
+    Background = Color3.fromRGB(18, 18, 22),
+    Surface = Color3.fromRGB(26, 26, 32),
+    SurfaceHover = Color3.fromRGB(36, 36, 44),
+    SurfaceActive = Color3.fromRGB(45, 45, 55),
+    Accent = Color3.fromRGB(138, 43, 226), -- Violet
     Text = Color3.fromRGB(240, 240, 245),
     TextDim = Color3.fromRGB(120, 120, 135),
     Stroke = Color3.fromRGB(48, 48, 58)
@@ -30,7 +31,9 @@ local function Create(className, props, children)
 end
 
 local function Tween(inst, time, props)
-    TweenService:Create(inst, TweenInfo.new(time, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), props):Play()
+    local tween = TweenService:Create(inst, TweenInfo.new(time, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), props)
+    tween:Play()
+    return tween
 end
 
 -- ==========================================
@@ -47,15 +50,16 @@ function Library:CreateWindow(config)
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
         Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
     })
+    self.ScreenGui = screenGui
 
-    -- Khung chính (Kèm bóng đổ)
+    -- Khung chính
     local mainFrame = Create("Frame", {
-        Size = UDim2.new(0, 600, 0, 420),
-        Position = UDim2.new(0.5, -300, 0.5, -210),
+        Size = UDim2.new(0, 620, 0, 450),
+        Position = UDim2.new(0.5, -310, 0.5, -225),
         BackgroundColor3 = Theme.Background,
         BorderSizePixel = 0,
         Active = true,
-        ClipsDescendants = true, -- QUAN TRỌNG: Cắt mọi thứ lòi ra ngoài
+        ClipsDescendants = true,
         Parent = screenGui
     }, {
         Create("UICorner", { CornerRadius = UDim.new(0, 12) }),
@@ -90,20 +94,27 @@ function Library:CreateWindow(config)
     btnClose.MouseEnter:Connect(function() Tween(btnClose, 0.15, {BackgroundColor3 = Color3.fromRGB(255, 75, 75)}) end)
     btnClose.MouseLeave:Connect(function() Tween(btnClose, 0.15, {BackgroundColor3 = Theme.Surface}) end)
 
-    -- Kéo thả
     self:_MakeDraggable(mainFrame, topBar)
 
-    -- Xử lý Minimize (Ẩn hoàn toàn phần thân, không lòi Tab)
-    local bodyFrame = Create("Frame", { Size = UDim2.new(1, 0, 1, -50), Position = UDim2.new(0, 0, 0, 50), BackgroundTransparency = 1, Parent = mainFrame })
-    
+    -- Khung Body (Chứa Sidebar và Content)
+    local bodyFrame = Create("Frame", {
+        Size = UDim2.new(1, 0, 1, -50),
+        Position = UDim2.new(0, 0, 0, 50),
+        BackgroundTransparency = 1,
+        Parent = mainFrame
+    })
+
+    -- Fix Minimize
     btnMin.MouseButton1Click:Connect(function()
         self._minimized = not self._minimized
         if self._minimized then
-            Tween(bodyFrame, 0.3, {Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1})
-            Tween(mainFrame, 0.3, {Size = UDim2.new(0, 600, 0, 50)})
+            -- Thu nhỏ
+            Tween(mainFrame, 0.3, {Size = UDim2.new(0, 620, 0, 50)})
+            bodyFrame.Visible = false
         else
-            Tween(mainFrame, 0.3, {Size = UDim2.new(0, 600, 0, 420)})
-            Tween(bodyFrame, 0.3, {Size = UDim2.new(1, 0, 1, -50)})
+            -- Mở rộng
+            bodyFrame.Visible = true
+            Tween(mainFrame, 0.3, {Size = UDim2.new(0, 620, 0, 450)})
         end
     end)
 
@@ -126,15 +137,22 @@ function Library:CreateWindow(config)
     })
     self.Sidebar = sidebar
 
-    -- Content Wrapper (Cắt nội dung)
-    local contentWrapper = Create("Frame", {
+    -- Content Wrapper
+    local contentWrapper = Create("ScrollingFrame", {
         Size = UDim2.new(1, -200, 1, -20),
         Position = UDim2.new(0, 190, 0, 10),
         BackgroundTransparency = 1,
+        ScrollBarThickness = 2,
+        ScrollBarImageColor3 = Theme.TextDim,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
         ClipsDescendants = true,
         Parent = bodyFrame
     })
     self.ContentWrapper = contentWrapper
+
+    -- Khởi tạo Notification
+    self:_InitNotifications()
 
     return self
 end
@@ -172,7 +190,6 @@ function Library:AddTab(tabName)
 
     tabBtn.MouseButton1Click:Connect(function()
         if self._currentTab == tabPage then return end
-        
         if self._currentTab then
             local oldPage = self._currentTab
             Tween(oldPage, 0.2, {Position = UDim2.new(0, -20, 0, 0)})
@@ -180,12 +197,10 @@ function Library:AddTab(tabName)
             oldPage.Visible = false
             oldPage.Position = UDim2.new(0, 20, 0, 0)
         end
-        
         for _, child in pairs(self.Sidebar:GetChildren()) do
             if child:IsA("TextButton") then Tween(child, 0.15, {BackgroundColor3 = Theme.Surface, TextColor3 = Theme.TextDim}) end
         end
         Tween(tabBtn, 0.15, {BackgroundColor3 = Theme.SurfaceActive, TextColor3 = Theme.Accent})
-
         self._currentTab = tabPage
         tabPage.Position = UDim2.new(0, 20, 0, 0)
         tabPage.Visible = true
@@ -203,9 +218,25 @@ function Library:AddTab(tabName)
 end
 
 -- ==========================================
--- COMPONENTS
+-- COMPONENTS (THÀNH PHẦN)
 -- ==========================================
 
+-- 1. SECTION (Phân vùng)
+function Library:AddSection(parent, text)
+    local section = Create("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 24),
+        BackgroundTransparency = 1,
+        Text = text:upper(),
+        TextColor3 = Theme.TextDim,
+        Font = Enum.Font.GothamBold,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        Parent = parent
+    })
+    return section
+end
+
+-- 2. BUTTON
 function Library:AddButton(parent, title, callback)
     local btn = Create("TextButton", { Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = Theme.Surface, Text = title, TextColor3 = Theme.Text, Font = Enum.Font.GothamMedium, TextSize = 13, AutoButtonColor = false, Parent = parent }, { Create("UICorner", { CornerRadius = UDim.new(0, 8) }), Create("UIStroke", { Color = Theme.Stroke, Thickness = 1 }) })
     btn.MouseEnter:Connect(function() Tween(btn, 0.15, {BackgroundColor3 = Theme.SurfaceHover}) end)
@@ -214,14 +245,13 @@ function Library:AddButton(parent, title, callback)
     return btn
 end
 
+-- 3. TOGGLE
 function Library:AddToggle(parent, title, default, callback)
     local isOn = default or false
     local frame = Create("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.Surface, Parent = parent }, { Create("UICorner", { CornerRadius = UDim.new(0, 8) }), Create("UIStroke", { Color = Theme.Stroke, Thickness = 1 }) })
     Create("TextLabel", { Text = title, Size = UDim2.new(0.7, 0, 1, 0), Position = UDim2.new(0, 15, 0, 0), BackgroundTransparency = 1, TextColor3 = Theme.Text, Font = Enum.Font.GothamMedium, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
-    
     local bg = Create("Frame", { Size = UDim2.new(0, 40, 0, 22), Position = UDim2.new(1, -55, 0.5, -11), BackgroundColor3 = isOn and Theme.Accent or Theme.Background, Parent = frame }, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }), Create("UIStroke", { Color = Theme.Stroke, Thickness = 1 }) })
     local dot = Create("Frame", { Size = UDim2.new(0, 18, 0, 18), Position = isOn and UDim2.new(1, -20, 0.5, -9) or UDim2.new(0, 2, 0.5, -9), BackgroundColor3 = Theme.Text, Parent = bg }, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-    
     local btn = Create("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", Parent = frame })
     btn.MouseButton1Click:Connect(function()
         isOn = not isOn
@@ -232,15 +262,14 @@ function Library:AddToggle(parent, title, default, callback)
     return btn
 end
 
+-- 4. SLIDER
 function Library:AddSlider(parent, title, min, max, default, callback)
     local currentValue = default or min
     local frame = Create("Frame", { Size = UDim2.new(1, 0, 0, 55), BackgroundColor3 = Theme.Surface, Parent = parent }, { Create("UICorner", { CornerRadius = UDim.new(0, 8) }), Create("UIStroke", { Color = Theme.Stroke, Thickness = 1 }) })
     Create("TextLabel", { Text = title, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, 15, 0, 5), BackgroundTransparency = 1, TextColor3 = Theme.Text, Font = Enum.Font.GothamMedium, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
     local valLabel = Create("TextLabel", { Text = tostring(currentValue), Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, -15, 0, 5), BackgroundTransparency = 1, TextColor3 = Theme.Accent, Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, Parent = frame })
-
     local barBg = Create("Frame", { Size = UDim2.new(0.9, 0, 0, 6), Position = UDim2.new(0.05, 0, 0, 35), BackgroundColor3 = Theme.Background, Parent = frame }, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     local fill = Create("Frame", { Size = UDim2.new((currentValue - min) / (max - min), 0, 1, 0), BackgroundColor3 = Theme.Accent, Parent = barBg }, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-
     local dragging = false
     barBg.InputBegan:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = true end end)
     UserInputService.InputChanged:Connect(function(input)
@@ -256,81 +285,40 @@ function Library:AddSlider(parent, title, min, max, default, callback)
     return barBg
 end
 
--- ==========================================
--- FULL COLOR PICKER (Bảng màu vuông + Hue Slider)
--- ==========================================
-function Library:AddColorPicker(parent, title, defaultColor, callback)
-    local currentColor = defaultColor or Color3.fromRGB(255, 0, 0)
-    local h, s, v = Color3.toHSV(currentColor)
-    local isOpen = false
-
-    local frame = Create("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.Surface, ClipsDescendants = true, Parent = parent }, { Create("UICorner", { CornerRadius = UDim.new(0, 8) }), Create("UIStroke", { Color = Theme.Stroke, Thickness = 1 }) })
-    Create("TextLabel", { Text = title, Size = UDim2.new(0.7, 0, 0, 40), Position = UDim2.new(0, 15, 0, 0), BackgroundTransparency = 1, TextColor3 = Theme.Text, Font = Enum.Font.GothamMedium, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
+-- 5. KEYBIND (Gán phím)
+function Library:AddKeybind(parent, title, defaultKey, callback)
+    local key = defaultKey or Enum.KeyCode.F
+    local isListening = false
+    local frame = Create("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.Surface, Parent = parent }, { Create("UICorner", { CornerRadius = UDim.new(0, 8) }), Create("UIStroke", { Color = Theme.Stroke, Thickness = 1 }) })
+    Create("TextLabel", { Text = title, Size = UDim2.new(0.7, 0, 1, 0), Position = UDim2.new(0, 15, 0, 0), BackgroundTransparency = 1, TextColor3 = Theme.Text, Font = Enum.Font.GothamMedium, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
+    local keyBtn = Create("TextButton", { Text = key.Name, Size = UDim2.new(0, 80, 0, 24), Position = UDim2.new(1, -95, 0.5, -12), BackgroundColor3 = Theme.Background, TextColor3 = Theme.Text, Font = Enum.Font.GothamBold, TextSize = 12, Parent = frame }, { Create("UICorner", { CornerRadius = UDim.new(0, 4) }), Create("UIStroke", { Color = Theme.Stroke, Thickness = 1 }) })
     
-    local colorDisplay = Create("Frame", { Size = UDim2.new(0, 60, 0, 24), Position = UDim2.new(1, -75, 0.5, -12), BackgroundColor3 = currentColor, Parent = frame }, { Create("UICorner", { CornerRadius = UDim.new(0, 6) }), Create("UIStroke", { Color = Theme.Stroke, Thickness = 1 }) })
-    local btn = Create("TextButton", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Text = "", Parent = frame })
-
-    -- Vùng chứa Color Picker
-    local pickerArea = Create("Frame", { Size = UDim2.new(1, -20, 0, 180), Position = UDim2.new(0, 10, 0, 45), BackgroundColor3 = Theme.Background, Parent = frame }, { Create("UICorner", { CornerRadius = UDim.new(0, 8) }) })
-
-    -- 1. Bảng chọn màu (Saturation/Value)
-    local map = Create("Frame", { Size = UDim2.new(1, -20, 0, 100), Position = UDim2.new(0, 10, 0, 10), BackgroundColor3 = Color3.fromHSV(h, 1, 1), Parent = pickerArea }, { Create("UICorner", { CornerRadius = UDim.new(0, 6) }) })
-    Create("UIGradient", { Color = ColorSequence.new(Color3.new(1,1,1), Color3.new(1,1,1)), Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1)}), Parent = map }) -- Lớp trắng mờ dần sang phải
-    Create("UIGradient", { Color = ColorSequence.new(Color3.new(0,0,0), Color3.new(0,0,0)), Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0)}), Rotation = 90, Parent = map }) -- Lớp đen mờ dần từ trên xuống
-
-    local mapKnob = Create("Frame", { Size = UDim2.new(0, 12, 0, 12), Position = UDim2.new(s, -6, 1-v, -6), BackgroundColor3 = Color3.new(1,1,1), Parent = map }, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }), Create("UIStroke", { Color = Color3.new(0,0,0), Thickness = 1 }) })
-
-    -- 2. Thanh trượt Hue
-    local hueBar = Create("Frame", { Size = UDim2.new(1, -20, 0, 16), Position = UDim2.new(0, 10, 0, 125), Parent = pickerArea }, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-    Create("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255,0,0), Color3.fromRGB(255,255,0), Color3.fromRGB(0,255,0), Color3.fromRGB(0,255,255), Color3.fromRGB(0,0,255), Color3.fromRGB(255,0,255), Color3.fromRGB(255,0,0)), Parent = hueBar })
-    local hueKnob = Create("Frame", { Size = UDim2.new(0, 8, 1.5, 0), Position = UDim2.new(h, -4, -0.25, 0), BackgroundColor3 = Color3.new(1,1,1), Parent = hueBar }, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }), Create("UIStroke", { Color = Color3.new(0,0,0), Thickness = 1 }) })
-
-    -- 3. Ô hiển thị HEX (Textbox)
-    local hexBox = Create("TextBox", { Size = UDim2.new(1, -20, 0, 24), Position = UDim2.new(0, 10, 0, 148), BackgroundColor3 = Theme.Surface, Text = string.format("#%02X%02X%02X", currentColor.R*255, currentColor.G*255, currentColor.B*255), TextColor3 = Theme.Text, Font = Enum.Font.Gotham, TextSize = 12, Parent = pickerArea }, { Create("UICorner", { CornerRadius = UDim.new(0, 4) }), Create("UIStroke", { Color = Theme.Stroke, Thickness = 1 }) })
-
-    -- Hàm cập nhật màu
-    local function updateColor()
-        currentColor = Color3.fromHSV(h, s, v)
-        colorDisplay.BackgroundColor3 = currentColor
-        map.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
-        hueKnob.Position = UDim2.new(h, -4, -0.25, 0)
-        mapKnob.Position = UDim2.new(s, -6, 1-v, -6)
-        hexBox.Text = string.format("#%02X%02X%02X", currentColor.R*255, currentColor.G*255, currentColor.B*255)
-        if callback then callback(currentColor) end
-    end
-
-    -- Logic kéo bảng Saturation/Value
-    local draggingMap = false
-    map.InputBegan:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then draggingMap = true end end)
-    UserInputService.InputChanged:Connect(function(input)
-        if draggingMap and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-            s = math.clamp((UserInputService:GetMouseLocation().X - map.AbsolutePosition.X) / map.AbsoluteSize.X, 0, 1)
-            v = math.clamp(1 - ((UserInputService:GetMouseLocation().Y - map.AbsolutePosition.Y) / map.AbsoluteSize.Y), 0, 1)
-            updateColor()
+    keyBtn.MouseButton1Click:Connect(function()
+        isListening = true
+        keyBtn.Text = "..."
+        keyBtn.TextColor3 = Theme.Accent
+    end)
+    
+    UserInputService.InputBegan:Connect(function(input, gameProcessed)
+        if gameProcessed then return end
+        if isListening then
+            if input.KeyCode ~= Enum.KeyCode.Unknown then
+                key = input.KeyCode
+                keyBtn.Text = key.Name
+                keyBtn.TextColor3 = Theme.Text
+                isListening = false
+                if callback then callback(key) end
+            end
+        else
+            if input.KeyCode == key and callback then
+                callback(key)
+            end
         end
     end)
-    UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then draggingMap = false end end)
-
-    -- Logic kéo Hue
-    local draggingHue = false
-    hueBar.InputBegan:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then draggingHue = true end end)
-    UserInputService.InputChanged:Connect(function(input)
-        if draggingHue and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-            h = math.clamp((UserInputService:GetMouseLocation().X - hueBar.AbsolutePosition.X) / hueBar.AbsoluteSize.X, 0, 1)
-            updateColor()
-        end
-    end)
-    UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then draggingHue = false end end)
-
-    -- Mở/Đóng Color Picker
-    btn.MouseButton1Click:Connect(function()
-        isOpen = not isOpen
-        local targetSize = isOpen and UDim2.new(1, 0, 0, 235) or UDim2.new(1, 0, 0, 40)
-        Tween(frame, 0.3, {Size = targetSize})
-    end)
-    return btn
+    return keyBtn
 end
 
+-- 6. DROPDOWN
 function Library:AddDropdown(parent, title, options, default, callback)
     local isOpen = false
     local selected = default or (options and options[1])
@@ -341,12 +329,9 @@ function Library:AddDropdown(parent, title, options, default, callback)
     
     local listFrame = Create("Frame", { Size = UDim2.new(1, -20, 0, 0), Position = UDim2.new(0, 10, 0, 45), BackgroundColor3 = Theme.Background, Parent = frame }, { Create("UICorner", { CornerRadius = UDim.new(0, 6) }) })
     Create("UIListLayout", { Padding = UDim.new(0, 2), Parent = listFrame })
-    Create("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) })
     
     for _, option in pairs(options) do
         local optionBtn = Create("TextButton", { Text = option, Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Theme.Surface, TextColor3 = Theme.Text, Font = Enum.Font.Gotham, TextSize = 12, Parent = listFrame }, { Create("UICorner", { CornerRadius = UDim.new(0, 4) }) })
-        optionBtn.MouseEnter:Connect(function() Tween(optionBtn, 0.1, {BackgroundColor3 = Theme.SurfaceHover}) end)
-        optionBtn.MouseLeave:Connect(function() Tween(optionBtn, 0.1, {BackgroundColor3 = Theme.Surface}) end)
         optionBtn.MouseButton1Click:Connect(function()
             selected = option; selectedLabel.Text = option; isOpen = false
             Tween(frame, 0.3, {Size = UDim2.new(1, 0, 0, 40)})
@@ -362,6 +347,7 @@ function Library:AddDropdown(parent, title, options, default, callback)
     return btn
 end
 
+-- 7. TEXTBOX
 function Library:AddTextbox(parent, title, placeholder, callback)
     local frame = Create("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.Surface, Parent = parent }, { Create("UICorner", { CornerRadius = UDim.new(0, 8) }), Create("UIStroke", { Color = Theme.Stroke, Thickness = 1 }) })
     Create("TextLabel", { Text = title, Size = UDim2.new(0.5, 0, 0, 40), Position = UDim2.new(0, 15, 0, 0), BackgroundTransparency = 1, TextColor3 = Theme.Text, Font = Enum.Font.GothamMedium, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
@@ -370,9 +356,99 @@ function Library:AddTextbox(parent, title, placeholder, callback)
     return box
 end
 
-function Library:AddLabel(parent, text)
-    local label = Create("TextLabel", { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Text = text, TextColor3 = Theme.TextDim, Font = Enum.Font.Gotham, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Parent = parent })
-    return label
+-- 8. COLOR PICKER (Full Map)
+function Library:AddColorPicker(parent, title, defaultColor, callback)
+    local currentColor = defaultColor or Color3.fromRGB(255, 0, 0)
+    local h, s, v = Color3.toHSV(currentColor)
+    local isOpen = false
+
+    local frame = Create("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.Surface, ClipsDescendants = true, Parent = parent }, { Create("UICorner", { CornerRadius = UDim.new(0, 8) }), Create("UIStroke", { Color = Theme.Stroke, Thickness = 1 }) })
+    Create("TextLabel", { Text = title, Size = UDim2.new(0.7, 0, 0, 40), Position = UDim2.new(0, 15, 0, 0), BackgroundTransparency = 1, TextColor3 = Theme.Text, Font = Enum.Font.GothamMedium, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
+    local colorDisplay = Create("Frame", { Size = UDim2.new(0, 60, 0, 24), Position = UDim2.new(1, -75, 0.5, -12), BackgroundColor3 = currentColor, Parent = frame }, { Create("UICorner", { CornerRadius = UDim.new(0, 6) }), Create("UIStroke", { Color = Theme.Stroke, Thickness = 1 }) })
+    local btn = Create("TextButton", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Text = "", Parent = frame })
+
+    local pickerArea = Create("Frame", { Size = UDim2.new(1, -20, 0, 180), Position = UDim2.new(0, 10, 0, 45), BackgroundColor3 = Theme.Background, Parent = frame }, { Create("UICorner", { CornerRadius = UDim.new(0, 8) }) })
+
+    -- Map vuông
+    local map = Create("Frame", { Size = UDim2.new(1, -20, 0, 100), Position = UDim2.new(0, 10, 0, 10), BackgroundColor3 = Color3.fromHSV(h, 1, 1), Parent = pickerArea }, { Create("UICorner", { CornerRadius = UDim.new(0, 6) }) })
+    Create("UIGradient", { Color = ColorSequence.new(Color3.new(1,1,1), Color3.new(1,1,1)), Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1)}), Parent = map })
+    Create("UIGradient", { Color = ColorSequence.new(Color3.new(0,0,0), Color3.new(0,0,0)), Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0)}), Rotation = 90, Parent = map })
+    local mapKnob = Create("Frame", { Size = UDim2.new(0, 12, 0, 12), Position = UDim2.new(s, -6, 1-v, -6), BackgroundColor3 = Color3.new(1,1,1), Parent = map }, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }), Create("UIStroke", { Color = Color3.new(0,0,0), Thickness = 1 }) })
+
+    -- Hue Bar
+    local hueBar = Create("Frame", { Size = UDim2.new(1, -20, 0, 16), Position = UDim2.new(0, 10, 0, 125), Parent = pickerArea }, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    Create("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255,0,0), Color3.fromRGB(255,255,0), Color3.fromRGB(0,255,0), Color3.fromRGB(0,255,255), Color3.fromRGB(0,0,255), Color3.fromRGB(255,0,255), Color3.fromRGB(255,0,0)), Parent = hueBar })
+    local hueKnob = Create("Frame", { Size = UDim2.new(0, 8, 1.5, 0), Position = UDim2.new(h, -4, -0.25, 0), BackgroundColor3 = Color3.new(1,1,1), Parent = hueBar }, { Create("UICorner", { CornerRadius = UDim.new(1, 0) }), Create("UIStroke", { Color = Color3.new(0,0,0), Thickness = 1 }) })
+
+    local hexBox = Create("TextBox", { Size = UDim2.new(1, -20, 0, 24), Position = UDim2.new(0, 10, 0, 148), BackgroundColor3 = Theme.Surface, Text = string.format("#%02X%02X%02X", currentColor.R*255, currentColor.G*255, currentColor.B*255), TextColor3 = Theme.Text, Font = Enum.Font.Gotham, TextSize = 12, Parent = pickerArea }, { Create("UICorner", { CornerRadius = UDim.new(0, 4) }), Create("UIStroke", { Color = Theme.Stroke, Thickness = 1 }) })
+
+    local function updateColor()
+        currentColor = Color3.fromHSV(h, s, v)
+        colorDisplay.BackgroundColor3 = currentColor
+        map.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
+        hueKnob.Position = UDim2.new(h, -4, -0.25, 0)
+        mapKnob.Position = UDim2.new(s, -6, 1-v, -6)
+        hexBox.Text = string.format("#%02X%02X%02X", currentColor.R*255, currentColor.G*255, currentColor.B*255)
+        if callback then callback(currentColor) end
+    end
+
+    local draggingMap = false
+    map.InputBegan:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then draggingMap = true end end)
+    UserInputService.InputChanged:Connect(function(input)
+        if draggingMap and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            s = math.clamp((UserInputService:GetMouseLocation().X - map.AbsolutePosition.X) / map.AbsoluteSize.X, 0, 1)
+            v = math.clamp(1 - ((UserInputService:GetMouseLocation().Y - map.AbsolutePosition.Y) / map.AbsoluteSize.Y), 0, 1)
+            updateColor()
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then draggingMap = false end end)
+
+    local draggingHue = false
+    hueBar.InputBegan:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then draggingHue = true end end)
+    UserInputService.InputChanged:Connect(function(input)
+        if draggingHue and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            h = math.clamp((UserInputService:GetMouseLocation().X - hueBar.AbsolutePosition.X) / hueBar.AbsoluteSize.X, 0, 1)
+            updateColor()
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then draggingHue = false end end)
+
+    btn.MouseButton1Click:Connect(function()
+        isOpen = not isOpen
+        local targetSize = isOpen and UDim2.new(1, 0, 0, 235) or UDim2.new(1, 0, 0, 40)
+        Tween(frame, 0.3, {Size = targetSize})
+    end)
+    return btn
+end
+
+-- ==========================================
+-- NOTIFICATION & UTILS
+-- ==========================================
+function Library:_InitNotifications()
+    local notifFrame = Create("Frame", {
+        Size = UDim2.new(0, 250, 1, -20),
+        Position = UDim2.new(1, -260, 0, 10),
+        BackgroundTransparency = 1,
+        Parent = self.ScreenGui
+    }, {
+        Create("UIListLayout", { Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Bottom, SortOrder = Enum.SortOrder.LayoutOrder })
+    })
+    self.NotifFrame = notifFrame
+end
+
+function Library:Notify(title, text, duration)
+    local notif = Create("Frame", { Size = UDim2.new(1, 0, 0, 60), BackgroundColor3 = Theme.Surface, Parent = self.NotifFrame }, { Create("UICorner", { CornerRadius = UDim.new(0, 8) }), Create("UIStroke", { Color = Theme.Stroke, Thickness = 1 }) })
+    Create("TextLabel", { Text = title, Size = UDim2.new(1, -20, 0, 20), Position = UDim2.new(0, 10, 0, 8), BackgroundTransparency = 1, TextColor3 = Theme.Text, Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Parent = notif })
+    Create("TextLabel", { Text = text, Size = UDim2.new(1, -20, 0, 20), Position = UDim2.new(0, 10, 0, 28), BackgroundTransparency = 1, TextColor3 = Theme.TextDim, Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Parent = notif })
+    
+    notif.Position = UDim2.new(1, 0, 0, 0)
+    Tween(notif, 0.4, {Position = UDim2.new(0, 0, 0, 0)})
+    
+    task.delay(duration or 3, function()
+        Tween(notif, 0.4, {Position = UDim2.new(1, 0, 0, 0)})
+        task.wait(0.4)
+        notif:Destroy()
+    end)
 end
 
 function Library:_MakeDraggable(frame, dragFrame)
