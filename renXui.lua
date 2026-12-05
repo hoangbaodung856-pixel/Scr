@@ -199,7 +199,13 @@ local function List(padding, extra)
 end
 
 local function Tween(inst, time, props, style, dir)
-    local tw = TweenService:Create(inst, time or TweenInfo.new(0.3, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out), props)
+    local info
+    if typeof(time) == "TweenInfo" then
+        info = time
+    else
+        info = TweenInfo.new(tonumber(time) or 0.3, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out)
+    end
+    local tw = TweenService:Create(inst, info, props)
     tw:Play()
     return tw
 end
@@ -1846,7 +1852,7 @@ return Library
 
 --[[ ===================== VÍ DỤ SỬ DỤNG V7 =====================
 
-local Library = loadstring(readfile("UltimateUI_V7.lua"))()
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/hoangbaodung856-pixel/Scr/main/renXui.lua"))()
 
 local Win = Library:CreateWindow({
     Title = "Ultimate UI", SubTitle = "v7.0", Icon = "⚡",
