@@ -1,25 +1,3 @@
---[[
-    RenXUI (V11)  —  bản nâng cấp ổn định / tối ưu của PrismUI
-    Giữ nguyên toàn bộ API cũ (Options/Flags, CreateWindow, AddTab, Add* element, Notify, Dialog,
-    SaveManager, InterfaceManager). Chỉ thêm, không phá.
-
-    MỚI
-      Hiệu năng : spring giải tích (không alloc mỗi frame), chỉ chạy Heartbeat khi có animation,
-                  Ambient throttle + tự tắt khi ẩn/thu nhỏ, Performance Mode (Auto / true / false),
-                  InputChanged chỉ nghe khi đang kéo, 1 listener phím dùng chung.
-      Bộ nhớ    : mọi connection/motor/callback gắn theo Scope và được dọn khi Destroy,
-                  element:Destroy(), tab:Destroy(), section:Destroy(), dựng/đóng UI nhiều lần không rò rỉ,
-                  Library:GetStats() để kiểm tra.
-      Responsive: control co giãn theo bề rộng card, tự kẹp lại cửa sổ khi đổi kích thước màn hình,
-                  hover không kẹt trên cảm ứng.
-      API       : Disabled / Visible / GetValue / Get / Set / SetDisabled, Button Icon + Style (Primary/Danger),
-                  Dropdown MaxVisible + Placeholder, Input MaxLength + Validate + ClearTextOnFocus,
-                  Keybind Blacklist + AllowMouse, Colorpicker Presets, SafeCallback chống spam lỗi.
-      Config    : kiểm tra dữ liệu trước khi nạp, bỏ qua mục lỗi/không tương thích, sao lưu .bak,
-                  AutoSave có debounce, lưu/khôi phục vị trí-kích thước-tab của cửa sổ.
-      Kiểm thử  : Library:SelfTest() chạy bộ test tạo/xoá hàng loạt component, theme, alpha, config.
---]]
-
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -54,9 +32,6 @@ local Library = {
     },
 }
 
--- ==========================================
--- ICONS (Lucide)
--- ==========================================
 local Icons = {
     ["accessibility"]=10709751939, ["activity"]=10709752035, ["air-vent"]=10709752131,
     ["airplay"]=10709752254, ["alarm-check"]=10709752405, ["alarm-clock"]=10709752630,
@@ -304,18 +279,12 @@ local Icons = {
     ["x-octagon"]=10747384037, ["x-square"]=10747384217, ["zoom-in"]=10747384552, ["zoom-out"]=10747384679,
 }
 
--- ==========================================
--- FILE SYSTEM (executor)
--- ==========================================
 local FS = {
     write = writefile, read = readfile, isfile = isfile, isfolder = isfolder,
     makefolder = makefolder, list = listfiles, delete = delfile,
 }
 local hasFS = FS.write ~= nil and FS.read ~= nil and FS.isfile ~= nil
 
--- ==========================================
--- THEMES
--- ==========================================
 local C = Color3.fromRGB
 local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new(0, 0, 0)
@@ -368,9 +337,6 @@ Library.Themes = { "Aurora", "Ember", "Nebula", "Matcha", "Obsidian", "Void", "S
 
 local Theme = table.clone(Library.ThemeData.Aurora)
 
--- ==========================================
--- CORE: instance factory
--- ==========================================
 local FAMILY = Font.fromEnum(Enum.Font.Montserrat).Family
 local F_REG = Font.new(FAMILY, Enum.FontWeight.Regular)
 local F_MED = Font.new(FAMILY, Enum.FontWeight.Medium)
@@ -490,9 +456,6 @@ end
 
 local function cardBase() return 0.06 + Library.Alpha * 0.6 end
 
--- ==========================================
--- STATS + SPRING MOTOR (giải tích, không alloc mỗi frame)
--- ==========================================
 local Stats = { conns = 0, motors = 0, themeFns = 0, scopes = 0 }
 
 local Active, ActiveN, MotorConn = {}, 0, nil
@@ -571,9 +534,6 @@ local function SpringMotor(initial, inst, prop, freq, damping)
     return m.Set, m
 end
 
--- ==========================================
--- SCOPE (quản lý vòng đời: connection / motor / theme / cleanup)
--- ==========================================
 local AllScopes = {}
 local Scope = {}
 Scope.__index = Scope
@@ -637,7 +597,6 @@ function Scope:Destroy()
     end
 end
 
--- Kéo con trỏ: chỉ nghe InputChanged/Ended trong lúc đang kéo
 local function PointerDrag(scope, obj, onBegin, onMove, onEnd, canStart)
     local active, dragInput, c1, c2 = false, nil, nil, nil
     local function stop()
@@ -678,9 +637,6 @@ local function DragValue(scope, obj, onUpdate, onEnd, canStart)
     end, canStart)
 end
 
--- ==========================================
--- INPUT HUB (1 listener cho keybind + phím ẩn/hiện + click ngoài)
--- ==========================================
 local Hub = { conns = {}, keybinds = {}, outside = {} }
 
 local function HubStart()
@@ -705,9 +661,6 @@ local function HubStop()
     Hub.conns, Hub.keybinds, Hub.outside = {}, {}, {}
 end
 
--- ==========================================
--- THEME / EFFECT API
--- ==========================================
 function Library:UpdateTheme()
     for inst, tag in pairs(Registry) do
         for prop, key in pairs(tag) do
@@ -773,7 +726,6 @@ function Library:SetPerformanceMode(on)
     applyBlur()
 end
 
--- SafeCallback có chống spam thông báo lỗi
 local lastErr, lastErrAt = nil, 0
 function Library.SafeCallback(fn, ...)
     if not fn then return end
@@ -801,9 +753,6 @@ function Library:GetStats()
     }
 end
 
--- ==========================================
--- TOOLTIP (dock, chỉ khi có chuột)
--- ==========================================
 local Tip = {}
 function Tip.Create(parent)
     Tip.Frame = New("Frame", { Visible = false, ZIndex = 80, AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 28), Parent = parent, ThemeTag = { BackgroundColor3 = "Surface2" } }, {
@@ -820,9 +769,6 @@ function Tip.Show(btn, text, root)
 end
 function Tip.Hide() if Tip.Frame then Tip.Frame.Visible = false end end
 
--- ==========================================
--- ELEMENT BASE
--- ==========================================
 local Container = {}
 Container.__index = Container
 
@@ -1013,9 +959,6 @@ local function chip(parent, w, h)
     return New("Frame", { Size = UDim2.fromOffset(w, h), Parent = parent, ThemeTag = { BackgroundColor3 = "Surface2" } }, { Corner(9), Stroke("Stroke", 0.35) })
 end
 
--- ------------------------------------------
--- Section
--- ------------------------------------------
 function Container:AddSection(title)
     local sec = setmetatable({ Window = self.Window, Page = self.Page, Tab = self.Tab, _order = 0, S = NewScope() }, Container)
     sec.Parent = self
@@ -1055,9 +998,6 @@ function Container:AddSection(title)
     return sec
 end
 
--- ------------------------------------------
--- Paragraph / Label / Divider
--- ------------------------------------------
 function Container:AddParagraph(opts)
     opts = opts or {}
     local E = NewElement(self, opts.Title or "", opts.Content or "", { reserve = 0, hover = false })
@@ -1113,9 +1053,6 @@ function Container:AddDivider()
     return obj
 end
 
--- ------------------------------------------
--- Button  (Style = "Primary" | "Danger", Icon = tên lucide)
--- ------------------------------------------
 function Container:AddButton(a, b)
     local idx, opts = parseArgs(a, b)
     local E = NewElement(self, opts.Title or "Button", opts.Description, { reserve = 56, hover = true })
@@ -1156,9 +1093,6 @@ function Container:AddButton(a, b)
     return finish(E, idx, opts)
 end
 
--- ------------------------------------------
--- Toggle
--- ------------------------------------------
 function Container:AddToggle(a, b)
     local idx, opts = parseArgs(a, b)
     local E = NewElement(self, opts.Title or "Toggle", opts.Description, { reserve = 76, hover = true })
@@ -1205,9 +1139,6 @@ function Container:AddToggle(a, b)
     return finish(E, idx, opts)
 end
 
--- ------------------------------------------
--- Slider
--- ------------------------------------------
 function Container:AddSlider(a, b)
     local idx, opts = parseArgs(a, b)
     local min, max = tonumber(opts.Min) or 0, tonumber(opts.Max) or 100
@@ -1283,9 +1214,6 @@ function Container:AddSlider(a, b)
     return finish(E, idx, opts)
 end
 
--- ------------------------------------------
--- Input (MaxLength / Validate / ClearTextOnFocus)
--- ------------------------------------------
 function Container:AddInput(a, b)
     local idx, opts = parseArgs(a, b)
     local E = NewElement(self, opts.Title or "Input", opts.Description, { reserve = 190, hover = true })
@@ -1370,9 +1298,6 @@ function Container:AddInput(a, b)
     return finish(E, idx, opts)
 end
 
--- ------------------------------------------
--- Dropdown (đơn / đa chọn / tìm kiếm)
--- ------------------------------------------
 function Container:AddDropdown(a, b)
     local idx, opts = parseArgs(a, b)
     local multi = opts.Multi == true
@@ -1627,9 +1552,6 @@ Container.AddMultiDropdown = function(self, a, b)
     return self:AddDropdown(opts)
 end
 
--- ------------------------------------------
--- Keybind (keycap 3D, Blacklist, AllowMouse)
--- ------------------------------------------
 local KeyModes = { "Toggle", "Hold", "Always" }
 
 local function inputKeyName(input)
@@ -1776,9 +1698,6 @@ function Container:AddKeybind(a, b)
     return finish(E, idx, opts)
 end
 
--- ------------------------------------------
--- Dialog (modal dùng chung)
--- ------------------------------------------
 function Library:_CreateDialog(title, width)
     local W = Library.Window
     assert(W, "Cần CreateWindow trước")
@@ -1851,9 +1770,6 @@ function Library:_CreateDialog(title, width)
     return d
 end
 
--- ------------------------------------------
--- Colorpicker (popup + preset + độ trong suốt)
--- ------------------------------------------
 local DefaultPresets = {
     C(255, 255, 255), C(248, 91, 91), C(251, 146, 60), C(251, 191, 36), C(52, 211, 153), C(45, 212, 191),
     C(59, 130, 246), C(129, 140, 248), C(167, 139, 250), C(244, 114, 182), C(15, 23, 42), C(148, 163, 184),
@@ -2028,9 +1944,6 @@ end
 Container.AddColorPicker = Container.AddColorpicker
 Container.AddTextbox = Container.AddInput
 
--- ------------------------------------------
--- ProgressBar
--- ------------------------------------------
 function Container:AddProgressBar(a, b)
     local idx, opts = parseArgs(a, b)
     local E = NewElement(self, opts.Title or "Progress", opts.Description, { reserve = 200, hover = false })
@@ -2061,9 +1974,6 @@ function Container:AddProgressBar(a, b)
     return finish(E, idx, opts)
 end
 
--- ==========================================
--- NOTIFY
--- ==========================================
 local Notifs = {}
 
 function Library:Notify(cfg)
@@ -2133,9 +2043,6 @@ function Library:Notify(cfg)
     return { Close = close }
 end
 
--- ==========================================
--- WINDOW
--- ==========================================
 local Window = {}
 Window.__index = Window
 
@@ -2238,8 +2145,7 @@ function Library:CreateWindow(cfg)
     W._blob1.Position = UDim2.fromScale(0.12, 0.18)
     W._blob2.Position = UDim2.fromScale(0.88, 0.85)
 
-    -- Header
-    W.Header = New("Frame", { Name = "Header", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, headH), Parent = body })
+W.Header = New("Frame", { Name = "Header", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, headH), Parent = body })
     local logo = New("Frame", { Size = UDim2.fromOffset(32, 32), Position = UDim2.new(0, 14, 0.5, -16), Parent = W.Header }, { Corner(10), Grad("AccentGradient", 45) })
     local logoIcon = Library:GetIcon(cfg.Icon)
     if logoIcon then
@@ -2295,8 +2201,7 @@ function Library:CreateWindow(cfg)
     end)
     W._iconMax, W._iconRestore = Library:GetIcon("maximize"), Library:GetIcon("minimize")
 
-    -- Dock
-    W.Dock = New("Frame", {
+W.Dock = New("Frame", {
         Name = "Dock", Position = UDim2.fromOffset(10, headH + 8), Size = UDim2.new(0, railW, 1, -(headH + 18)), Parent = body,
         BackgroundTransparency = 0.2, ThemeTag = { BackgroundColor3 = "Surface" },
     }, { Corner(18), Stroke("Stroke", 0.35) })
@@ -2304,8 +2209,7 @@ function Library:CreateWindow(cfg)
         Size = UDim2.fromScale(1, 1), ScrollBarThickness = 0, AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = W.Dock,
     }, { List(8, { HorizontalAlignment = Enum.HorizontalAlignment.Center }), Pad(0, 8, 0, 8) })
 
-    -- Content
-    W._cx = railW + 24
+W._cx = railW + 24
     W.TabTitle = Label({
         Text = "", TextSize = Library.Compact and 18 or 22, FontFace = F_BOLD, Position = UDim2.fromOffset(W._cx, headH + 8),
         Size = UDim2.new(1, -(W._cx + 190), 0, 34), TextTruncate = Enum.TextTruncate.AtEnd, Parent = body,
@@ -2352,8 +2256,7 @@ function Library:CreateWindow(cfg)
         Position = UDim2.new(1, -(nw + 10), 0, 10), Parent = gui,
     }, { List(8, { VerticalAlignment = Enum.VerticalAlignment.Bottom }) })
 
-    -- Kéo cửa sổ
-    do
+do
         local dStart, startPos
         PointerDrag(S, W.Header, function(pos)
             dStart, startPos = pos, root.Position
@@ -2366,8 +2269,7 @@ function Library:CreateWindow(cfg)
         end, function() return not W.Maximized end)
     end
 
-    -- Resize
-    do
+do
         local rStart, startSize
         PointerDrag(S, W.Grip, function(pos)
             rStart, startSize = pos, W.Size
@@ -2385,8 +2287,7 @@ function Library:CreateWindow(cfg)
         end, function() return not W.Minimized and not W.Maximized end)
     end
 
-    -- Đổi kích thước màn hình: kẹp lại cửa sổ
-    S:Connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function() W:_Fit() end)
+S:Connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function() W:_Fit() end)
 
     W:_Layout()
     W:_ApplyPerf()
@@ -2394,8 +2295,7 @@ function Library:CreateWindow(cfg)
     genv.RenXUI = Library
     applyBlur()
 
-    -- Auto Performance: đo FPS sau khi UI ổn định
-    if perfCfg == "Auto" and not Library.Performance then
+if perfCfg == "Auto" and not Library.Performance then
         task.delay(2.5, function()
             if Library.Unloaded or Library.Window ~= W then return end
             local acc, n = 0, 0
@@ -2595,7 +2495,6 @@ function Window:Dialog(cfg)
     return d
 end
 
--- Trạng thái cửa sổ (lưu / khôi phục)
 function Window:GetState()
     local vp = self.Gui.AbsoluteSize
     local size, pos = self.Size, self.Root.Position
@@ -2624,9 +2523,6 @@ function Window:SetState(st)
     return true
 end
 
--- ------------------------------------------
--- Tabs (dock icon)
--- ------------------------------------------
 function Window:GetTab(name)
     for _, t in ipairs(self.Tabs) do
         if t.Name == name then return t end
@@ -2744,9 +2640,6 @@ function Window:SelectTab(t)
     self:_StateChanged()
 end
 
--- ==========================================
--- DESTROY (dọn sạch toàn bộ)
--- ==========================================
 local UnloadCallbacks = {}
 function Library:OnUnload(fn) UnloadCallbacks[#UnloadCallbacks + 1] = fn end
 
@@ -2790,9 +2683,6 @@ function Library:Destroy()
     if genv.RenXUI == Library then genv.RenXUI = nil end
 end
 
--- ==========================================
--- INTERFACE MANAGER
--- ==========================================
 local InterfaceManager = {
     Folder = "RenXUI",
     Settings = { Theme = "Aurora", Transparency = 8, Blur = false, Ambient = true, Performance = "Auto", MenuKeybind = "RightShift", Window = nil },
@@ -2910,9 +2800,6 @@ function InterfaceManager:BuildInterfaceSection(tab)
     return section
 end
 
--- ==========================================
--- SAVE MANAGER
--- ==========================================
 local SaveManager = { Folder = "RenXUI", Ignore = {}, _loading = false }
 
 SaveManager.Parser = {
@@ -3231,9 +3118,6 @@ function SaveManager:BuildConfigSection(tab)
     return section
 end
 
--- ==========================================
--- SELF TEST (kiểm thử tạo/xoá hàng loạt, theme, alpha, config, rò rỉ)
--- ==========================================
 function Library:SelfTest(count)
     local W = Library.Window
     local report = { passed = 0, failed = 0, errors = {}, before = nil, after = nil }
@@ -3383,7 +3267,7 @@ function Library:SelfTest(count)
         local after = Library:GetStats()
         report.after = after
         expect(after.Connections == report.before.Connections - (report.before.Connections - after.Connections), "")
-        -- sau khi xoá tab, số kết nối/motor/theme phải bằng trạng thái trước khi tạo tab test + phần của chính tab
+
         local base = report.before
         expect(after.Connections <= base.Connections, string.format("Connections tăng: %d -> %d", base.Connections, after.Connections))
         expect(after.Motors <= base.Motors, string.format("Motors tăng: %d -> %d", base.Motors, after.Motors))
